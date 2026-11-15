@@ -1,6 +1,6 @@
 # ====================================================================================================
 # HDM AI Engine — main.py
-# Stateless AI Server | Port 5002 | 7 Endpoints
+# Stateless AI Server | Port 5002 | 8 Endpoints
 # ====================================================================================================
 
 import sys
@@ -114,6 +114,7 @@ route_registry = [
     ("execute", "Execute"),
     ("analyze", "Analyze"),
     ("image", "Image"),
+    ("vision", "Vision"),
 ]
 
 loaded = 0

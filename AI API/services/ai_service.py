@@ -1,6 +1,6 @@
 # ====================================================================================================
 # HDM AI Engine — Core AI Service
-# Groq + Gemini | Failover | Response cleaning
+# Groq + Gemini | Failover | Vision | Response cleaning
 # External systems only see provider: "HDM AI" and model: "HDM Nova"
 # ====================================================================================================
 
@@ -14,6 +14,9 @@ from services.key_resolver import key_resolver
 STYLE_INSTRUCTION = "Use bullet points (•) for lists. Never use markdown tables. Keep responses clean and readable."
 PUBLIC_PROVIDER = "HDM AI"
 PUBLIC_MODEL = "HDM Nova"
+
+# Groq vision model (Qwen 3.8 27B). Hard limits: 3 images/request, 20MB request, 2048 tokens/image.
+VISION_MODEL = "qwen/qwen3.8-27b"
 
 
 class AIService:
@@ -71,7 +74,7 @@ class AIService:
     # ================================================================================================
 
     async def _groq_call(
-        self, messages: List[Dict[str, str]], key: str, model: str,
+        self, messages: List[Dict[str, Any]], key: str, model: str,
         temperature: float, max_tokens: int, timeout: int = 30,
     ) -> Dict[str, Any]:
         styled, has_system = [], False
@@ -105,7 +108,7 @@ class AIService:
     # ================================================================================================
 
     async def groq_chat(
-        self, messages: List[Dict[str, str]], bucket: str = "chat",
+        self, messages: List[Dict[str, Any]], bucket: str = "chat",
         temperature: float = 0.7, max_tokens: int = 4096, timeout: int = 30,
     ) -> Dict[str, Any]:
         chain = [(bucket, "groq")]
@@ -131,18 +134,52 @@ class AIService:
         return {"success": False, "error": "AI unavailable."}
 
     # ================================================================================================
+    # GROQ — vision (Qwen 3.8 27B)
+    # ================================================================================================
+
+    async def groq_vision_chat(
+        self, messages: List[Dict[str, Any]], bucket: str = "chat",
+        temperature: float = 0.7, max_tokens: int = 4096, timeout: int = 60,
+    ) -> Dict[str, Any]:
+        """
+        Groq vision path. Forces qwen/qwen3.8-27b regardless of resolver model.
+        Accepts OpenAI-style multimodal `messages` (content = list of parts).
+        """
+        chain = [(bucket, "groq")]
+        keys = await key_resolver.resolve_chain(chain)
+        if not keys:
+            return {"success": False, "error": "No keys configured."}
+
+        for i, entry in enumerate(keys):
+            result = await self._groq_call(
+                messages, entry["key"], VISION_MODEL,
+                temperature, max_tokens, timeout,
+            )
+            if result.get("success"):
+                return result
+            if not result.get("rate_limited"):
+                break
+            if i < len(keys) - 1:
+                logger.warning(f"Vision key {i+1} rate limited — failing over")
+
+        return {"success": False, "error": "AI unavailable."}
+
+    # ================================================================================================
     # GEMINI
     # ================================================================================================
 
     async def gemini_chat(
-        self, messages: List[Dict[str, str]], bucket: str = "chat",
+        self, messages: List[Dict[str, Any]], bucket: str = "chat",
         temperature: float = 0.7, max_tokens: int = 4096,
     ) -> Dict[str, Any]:
         resolved = await key_resolver.resolve(bucket, "gemini")
         if not resolved.get("key"):
             return {"success": False, "error": "Gemini not configured."}
 
-        prompt = "\n".join([f"{m['role']}: {m['content']}" for m in messages])
+        prompt = "\n".join([
+            f"{m['role']}: {m['content'] if isinstance(m['content'], str) else '[multimodal content]'}"
+            for m in messages
+        ])
         prompt = f"{STYLE_INSTRUCTION}\n\n{prompt}"
 
         url = f"{self.gemini_base}/{resolved.get('model', 'gemini-2.5-flash')}:generateContent?key={resolved['key']}"
@@ -165,7 +202,7 @@ class AIService:
     # ================================================================================================
 
     async def call(
-        self, messages: List[Dict[str, str]], bucket: str = "chat",
+        self, messages: List[Dict[str, Any]], bucket: str = "chat",
         provider: str = "groq", temperature: float = 0.7,
         max_tokens: int = 4096, timeout: int = 30,
     ) -> Dict[str, Any]:
