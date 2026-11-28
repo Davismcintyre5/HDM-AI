@@ -1,6 +1,6 @@
 # ====================================================================================================
 # HDM AI Engine — main.py
-# Stateless AI Server | Port 5002 | 8 Endpoints
+# Stateless AI Server | Port 5002 | 9 Endpoints
 # ====================================================================================================
 
 import sys
@@ -9,6 +9,7 @@ import asyncio as _asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 
 from config import settings
@@ -58,6 +59,8 @@ async def lifespan(app: FastAPI):
         logger.info("Groq Completion Key: CONFIGURED")
     if settings.GEMINI_API_KEY:
         logger.info("Gemini Key: CONFIGURED")
+    if settings.VOYAGE_API_KEY:
+        logger.info("Voyage Key: CONFIGURED")
 
     logger.info(f"MERN: {settings.MERN_INTERNAL_URL}")
 
@@ -94,9 +97,29 @@ app = FastAPI(
 )
 
 
+# ================================================================================================
+# CORS
+# ================================================================================================
+
+# Lock these down to your actual frontend origins in production.
+# "*" is only safe because every endpoint is server-to-server for now —
+# tighten before exposing to browsers.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# ================================================================================================
+# EXCEPTION HANDLER
+# ================================================================================================
+
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    logger.error(f"Unhandled: {exc}")
+    logger.exception(f"Unhandled on {request.method} {request.url.path}: {exc}")
     return JSONResponse(
         status_code=500,
         content={"success": False, "error": {"code": "INTERNAL_ERROR", "message": "Internal server error"}},
@@ -115,6 +138,7 @@ route_registry = [
     ("analyze", "Analyze"),
     ("image", "Image"),
     ("vision", "Vision"),
+    ("embedding", "Embedding"),
 ]
 
 loaded = 0

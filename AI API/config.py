@@ -12,7 +12,7 @@ load_dotenv()
 class Settings(BaseSettings):
     # App
     APP_NAME: str = "HDM AI Engine"
-    VERSION: str = "2.0.0"
+    VERSION: str = "2.1.0"
     PORT: int = int(os.getenv("PORT", 5002))
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")
     DEBUG: bool = os.getenv("DEBUG", "false").lower() == "true"
@@ -29,6 +29,14 @@ class Settings(BaseSettings):
     GROQ_API_KEY_COMPLETION: str = os.getenv("GROQ_API_KEY_COMPLETION", "")
     GROQ_API_KEY_COMPLETION_BACKUP: str = os.getenv("GROQ_API_KEY_COMPLETION_BACKUP", "")
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+
+    # Voyage (embeddings)
+    VOYAGE_API_KEY: str = os.getenv("VOYAGE_API_KEY", "")
+    VOYAGE_BASE_URL: str = os.getenv("VOYAGE_BASE_URL", "https://api.voyageai.com/v1")
+    VOYAGE_MODEL: str = os.getenv("VOYAGE_MODEL", "voyage-3")
+    VOYAGE_DIMENSIONS: int = int(os.getenv("VOYAGE_DIMENSIONS", 1024))
+    VOYAGE_TIMEOUT: int = int(os.getenv("VOYAGE_TIMEOUT", 30))
+    VOYAGE_BATCH_SIZE: int = int(os.getenv("VOYAGE_BATCH_SIZE", 128))
 
     # MERN Internal
     MERN_INTERNAL_URL: str = os.getenv("MERN_INTERNAL_URL", "http://localhost:5000")
