@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 
 from config import settings
+from middleware.bot_protection import BotProtectionMiddleware
 
 _start_time = time.time()
 
@@ -98,12 +99,12 @@ app = FastAPI(
 
 
 # ================================================================================================
-# CORS
+# MIDDLEWARE
+# Order matters: Starlette applies middleware in reverse-add order for requests.
+# Last added → runs FIRST on the request path.
+# So: CORS first (inner), BotProtection last (outermost).
 # ================================================================================================
 
-# Lock these down to your actual frontend origins in production.
-# "*" is only safe because every endpoint is server-to-server for now —
-# tighten before exposing to browsers.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -111,6 +112,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(BotProtectionMiddleware)
 
 
 # ================================================================================================
