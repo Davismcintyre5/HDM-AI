@@ -10,6 +10,7 @@ const logger = require('./middleware/logger');
 const errorHandler = require('./middleware/errorHandler');
 const keyResolver = require('./services/keyResolver');
 const schedulers = require('./schedulers');
+const { startKeepAlive, stopKeepAlive } = require('./config/keepAlive');
 
 const app = express();
 
@@ -142,10 +143,17 @@ async function start() {
     console.log(`Client: ${config.clientUrl}`);
     console.log(`Admin:  ${config.adminUrl}`);
     console.log(`Python: ${config.pythonAiUrl}\n`);
+
+    try {
+      startKeepAlive();
+    } catch (error) {
+      console.error('[keepAlive] Failed to start:', error.message);
+    }
   });
 
   const shutdown = async (signal) => {
     console.log(`\n${signal} received. Shutting down gracefully...`);
+    stopKeepAlive();
     schedulers.stop();
     server.close(async () => {
       await mongoose.disconnect();
